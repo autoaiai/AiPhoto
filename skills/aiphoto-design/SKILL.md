@@ -5,6 +5,8 @@ description: '在 AiPhoto（商业人像/portrait-app）里用 AI 助手设计�
 
 # AiPhoto 设计技能
 
+> 适用版本：**AiPhoto v1.2.6**（2026-12-01，Windows x64 安装包 `AiPhoto-1.2.6-win-x64.exe`）。更早的 1.2.5 及以前没有 §二·五 的排版字段透传，别拿本协议的参数去喂老版本。
+
 面向 `F:\商业人像\portrait-app` 的设计任务：**用户想要一张可继续编辑的产品海报/促销图，或一个能反复套用的设计模板**。本技能只负责产出「AI 助手能直接执行的设计动作 JSON」与验证路径，不直接改渲染层源码。
 
 ## 一、先判断用户要哪一种
@@ -54,11 +56,63 @@ description: '在 AiPhoto（商业人像/portrait-app）里用 AI 助手设计�
 字段约束（由 `aiDesignApply` / `aiTplSave` 实际钳制）：
 
 - **`x` 是文字/形状的框左边界，不是中心**（2026-11-30 实测踩坑）：`align:center` 时渲染锚点 = `x + w/2`，左对齐 = `x`，右对齐 = `x + w`。要水平居中必须让 `x + w/2 ≈ 0.5`，例如 `x:0.05, w:0.9`。**别写 `x:0.5, w:0.86`**——中心会落到 93% 处，文字整段被画布右缘裁掉。`y + h/2` 是纵向锚点，同理别把 `y` 当中心。
-- `bg`：字符串，**写视觉描述而不是文案**；生图模型可用时作为 prompt，没配 `imgModel` 时退回程序化渐变底图（按“夜/红/粉/蓝/绿/金/紫/白”关键词取色）。
-- `texts`：最多 **8** 条；`text` ≤120 字（`tpl` ≤60）；`x/y/w/h/size` 全是 **0..1 归一化**，`size` 是短边比例（0.02–0.3，0.09 约等于常规标题的 1/2）；`color` 用 `#rrggbb` 或 `rgba(...)`；`align` ∈ `left|center|right`（默认 center）；`font` ∈ `hei|song|kai|fang`（默认 hei）。
+- `bg`：字符串，**写视觉描述而不是文案**；生图模型可用时作为 prompt（软件会自动前置"高端商业摄影 + 大量留白 + no text"的质量口径），没配 `imgModel` 时退回程序化渐变底图（按“夜/红/粉/蓝/绿/金/紫/白”关键词取色）。**描述里不要写文案**，否则文字会烤进像素、再也改不了。
+- `ar`：画幅宽高比，竖版海报写 `0.67`（生图按它选 1024×1536 档位）；不写默认 0.72。
+- `texts`：最多 **8** 条；`text` ≤120 字（`tpl` ≤60）；`x/y/w/h/size` 全是 **0..1 归一化**，`size` 是短边比例（0.012–0.3，0.09 约等于常规标题的 1/2）；`color` 用 `#rrggbb` 或 `rgba(...)`；`align` ∈ `left|center|right`（默认 center）；`font` ∈ `hei|song|kai|fang`（默认 hei）。**排版字段 `weight/letter/lh/op/grad/stroke/rotate` 见「二·五」，不写就退回居中大白字。**
 - `shapes`：最多 **8** 个；`type` 只有 `rect` / `ellipse`（其他一律按 rect）；`w/h` 0.02–0.9；`fill` 默认 `transparent`，`stroke` 可空，`sw` 默认 1.5。**`tpl` 动作不保存 shapes**，只有 `design` 会落形状图层。
 - `name`：`tpl` 的模板名，≤40 字。
 - 未知动作/越界字段会被静默丢弃，宁可少给也别发明新键。
+
+## 二·五、高端设计规范（2026-12-01，回答「AI 做的海报比较土」）
+
+土不是模型不会画底图，而是**排版没有约束**：早先的协议只透传 `x/y/w/h/size/color/align`，绘制层支持的字重、字距、行距、透明度、渐变全被挡在门外，spec 再好也只剩「居中大白字 + 满屏话术」。现在这些字段已打通（`aiTextObjFromSpec` / `aiTextStyFromSpec`），软件内 AI 助手的系统提示词（`aiDesignRules()`）与本规范同源。
+
+### 量化的「高级 vs 土」
+
+| 维度 | 高级做法 | 土味写法 |
+| --- | --- | --- |
+| 画幅 | 竖版 2:3（`ar≈0.67`），左右边距 ≥0.06，文字块宽 ≤0.88 | 文字顶到边缘、满幅 0.9 |
+| 字级 | 主标 0.085–0.13 / 副标 0.022–0.032 / 说明 0.016–0.024，**主:副 ≥3.5** | 两行一样大、全篇都是大字 |
+| 字距 `letter` | 中文大标 0.06–0.16；小号英文/年份 0.3–0.5 | 不写（默认 0，最廉价） |
+| 字重 `weight` | 标题 300–400，标签 500 | 全篇 700 粗黑体 |
+| 对齐 | 整幅只用一种：全 `left`（各条 x 相同）或全 `center`（`x+w/2=0.5`） | left / center 混用 |
+| 留白 | ≥40%，文字只占上下约 1/3 | 从上到下塞满 |
+| 配色 | ≤3 色，强调色面积 <8% | 红配金满屏 |
+| 装饰 | 最多 1 条 `h=0.002~0.004` 的细线，或 1 块 `op 8–15` 的淡色块 | 星星、缎带、粗描边、发光 |
+
+### 三套可直接套用的版式
+
+**① 杂志编辑式**（最稳，适合产品/品牌）
+```json
+{"ar":0.67,"bg":"深墨绿丝绒背景与米白大理石台面的高端静物，主体居右，左侧大面积留白",
+ "texts":[
+  {"text":"MAISON VERT  ·  2026","x":0.075,"y":0.088,"w":0.5,"h":0.03,"size":0.0155,"color":"#cfc3ad","align":"left","weight":500,"letter":0.48,"op":75},
+  {"text":"静谧之息","x":0.075,"y":0.15,"w":0.56,"h":0.115,"size":0.092,"color":"#f1e9da","align":"left","font":"song","weight":400,"letter":0.2},
+  {"text":"深层修护精华  ·  30ml","x":0.075,"y":0.30,"w":0.5,"h":0.042,"size":0.0185,"color":"#c9bda6","align":"left","letter":0.08,"op":88},
+  {"text":"VERT ATELIER  —  PARIS","x":0.075,"y":0.905,"w":0.5,"h":0.03,"size":0.0135,"color":"#b8ac96","align":"left","letter":0.34,"op":55}],
+ "shapes":[{"type":"rect","x":0.075,"y":0.272,"w":0.115,"h":0.0016,"fill":"#a9926a"}]}
+```
+
+**② 中轴极简式**（美妆/珠宝）：中轴一条 `w=0.0015` 的竖细线分隔，上段极小英文标签（`letter 0.45`），下段中文主标（`size 0.095`、`letter 0.22`），最底一枚 `ellipse` 细描边圆环。全 center、`x+w/2=0.5`。
+
+**③ 上下分割式**（人物/场景图）：上半留白给主体，下半叠 `y=0.62,h=0.38,fill=rgba(0,0,0,0.28)` 的淡色块承托文字；文字块左对齐进入色块，主标 0.09、副标 0.026，块内边距 ≥0.06。
+
+### 字段速查（新增，全部可选）
+
+| 字段 | 作用 | 取值 | 生效位置 |
+| --- | --- | --- | --- |
+| `weight` | 字重 | 100–900 | 文本对象 |
+| `letter` | 字距（相对字号） | -0.08–0.8 | 文本对象 |
+| `italic` / `upper` | 斜体 / 英文大写 | 布尔 | 文本对象 |
+| `stroke` `strokeW` | 描边色 / 粗细（相对字号） | 色值 / 0–0.2 | 文本对象 |
+| `rotate` | 旋转角 | -180–180 | 文本对象 |
+| `lh` | 行距百分比 | 60–320（默认 140） | `wedTextSty` |
+| `op` | 不透明度 | 5–100 | `wedTextSty` |
+| `grad` | 渐变填充 | `{c1,c2,angle}` | `wedTextSty` |
+
+> `lh` / `op` / `grad` 只能经逐条覆盖表生效（绘制层读的是 `sty.*`），写进文本对象无效 —— 已在 `aiTextStyFromSpec` 里自动分流，照抄字段即可。
+
+`validate-design-spec.mjs` 会按上表自检：字号层级 <3.5 倍、大标题没写字距、对齐混用、出现「限时/抢购/爆款/狂欢…」、`weight ≥600` 都会**打印警告**（不拦），照着改就对了。
 
 ## 三、执行流程
 
@@ -99,8 +153,19 @@ description: '在 AiPhoto（商业人像/portrait-app）里用 AI 助手设计�
 3. 画面仍空白就跑 `test/text-visible-startup.js`：它按「启动前投递」真实路径采样装饰画布像素，能直接判定是「从未落地」还是「落地后被清」。
 4. **软件根本起不来**（双击一闪就退、窗口不弹、日志里连 `[boot]` 都没有）先查环境变量 `ELECTRON_RUN_AS_NODE`：在 Git Bash / WorkBuddy 会话里它常驻为 `1`，打包后的 exe 继承它会按 Node 模式跑，命令行还报 `bad option: --xxx`。启动一律 `env -u ELECTRON_RUN_AS_NODE`（脚本内部已对子进程剔除该变量）。
 
+### 4.2 AI 出图落到哪、在哪儿找回（2026-12-01 起）
+
+- 软件内每出一次设计图，都会把「底图 + 文字 + 形状」**合成一份真文件**写到 `<userData>/ai-gen/<名字>-<HHMMSS>.jpg`（只保留最近 60 份），并记进设计界面左栏「最近打开的文件」，带 **AI** 角标，点一下按普通图片重开。
+  - 源码开发版 userData = 项目的 `.dev-data`；安装版 = `%APPDATA%\portrait-lab`。
+  - 找不到图时先看这两个目录，比在会话里重新生图快得多。
+- 同一张「最近打开」列表里还有 **AIP** 角标的 `.aip` 工程条目：点了走 `openAipFromPath()` 还原整套编辑状态（不是当图片打开）。文件被删了，点一下会自动把死条目摘掉。
+- 投递脚本（§四·1）走的是另一条路：文件落在 `<userData>/incoming/`，被主进程消费后打开为主图，**不进 ai-gen 也不进最近表**（它本来就是你手上的文件）。
+
 ## 五、验证与证据（改了源码时必做）
 
+- **排版字段真的画出来**（改了 `aiDesignObjectsPush` / `aiTextStyFromSpec` 必跑）：`test/design-typography.js`（8 PASS / 0 FAIL：字重字距落库 / 行距透明度渐变落 `wedTextSty` / 字距改变墨迹宽度 / `op=35` 时最大 alpha≈89 / 渐变两端色差 / 系统提示词含规范）。**负向证伪**：`if(t.letter!=null)` 改 `if(false)` → ②⑤ FAIL 且宽字距与零字距墨迹宽度同为 423（`ratio 1`，正是修复前的样子）；`aiTextStyFromSpec` 断开 → ③④⑥⑦ FAIL、alpha 回到 255。
+- **土味 vs 高级的对照**：`test/design-compare.js`（4 PASS / 0 FAIL：旧做法墨迹占比 >新规范 2 倍 / 新规范文字重心在上半幅 / 新规范有 ≤0.020 的微型层级）。截图 `test/_toolshot/排版对照-旧做法.png`、`排版对照-新规范.png` —— 同一张底图，差别全在排版。
+- **云端模型是否照做**（改了 `aiSystemPrompt` / `aiDesignRules` 必跑）：`test/ai-design-quality.js`（9 PASS / 0 FAIL，真实调一次模型，检查返回 spec 的条数/字距/字重/字号断层/无促销黑话/对齐统一）。**会消耗一次模型额度**，失败可能是限流而非产品问题。
 - 设计/模板探针：`env -u ELECTRON_RUN_AS_NODE node_modules/.bin/electron test/ai-design-tpl.js`（10 PASS / 0 FAIL 是基线）。
 - 自动打开图片：`test/external-image-layer.js`（8 PASS / 0 FAIL：投递 PNG→**主图打开 + 独立可编辑像素层**/图层面板有行/空状态消失/底图就绪/队列消费/非图片忽略/自身生图底图不锁定并选中）；`test/external-image-startup.js`（4 PASS / 0 FAIL：软件关闭时投递 → 启动后补打开且同样落可编辑层，验证末尾 `__bootOk` 就绪握手）。截图证据：`test/_toolshot/节日海报-可编辑图层.png`（`test/editable-layer-shot.js`）。
 - 文字可编辑：`test/external-text-editable.js`（5 PASS / 0 FAIL：干净底图 + sidecar spec → 4 条文字层重建/图层行出现/第一条选中/就地编辑框可打开）。截图证据：`test/_toolshot/节日海报-文字可编辑.png`。
@@ -116,3 +181,13 @@ description: '在 AiPhoto（商业人像/portrait-app）里用 AI 助手设计�
 - 改 `locales/*.json` 后必须 `npm run i18n:build` + `npm run i18n:check`（8 语 key 要齐）；`renderer.html` 是单个内联 `<script>`，顶层抛错会让后面全部 TDZ。
 - 源码默认只留本地，**不要擅自 push**；用户明确要求上传 GitHub 时才提交并推 `origin`（`git@github.com:Photoair/XPhoto.git`，master 跟踪 `origin/master`）。
 - 本地 npm 源码包用 `npm run pack:npm` 生成到 `npm-package/portrait-lab-<version>.tgz`（脚本按 git 跟踪清单打包，排除密钥目录、安装版产物、模型大文件）。
+
+## 七、v1.2.6 的界面行为（自动化 / 截图前必须知道）
+
+- **顶栏工具按宽度分四档**（`state.tbTier` = `normal` / `dense` / `compact`，再加横滚兜底）：常规文字 → `body.tb-dense` 紧凑文字（四字标签折两行）→ `body.tb-compact` **纯图标**（`span` 只 `display:none`，`title` 留全名）→ `.tb-left.tb-fade` 横滚 + 右缘渐隐。1440 宽的设计界面落在 dense（不是 icon）。
+  - 所以**别用按钮文字定位工具**（纯图标档下取不到）；用 id（`tbErase` / `tbText` …）。真要读文字，先 `document.body.classList.remove('tb-compact')` 再量。
+- **帮助面板只剩一页「完整使用手册」**，不画页签条；「关于 / 软件更新」在 **设置 → 关于**（`openSettings('about')`）。设计界面右栏底部也有 `help`（`state.graphicPane='help'`），点它**只换右栏、不退出设计**，再点同一颗回工具面板 —— 与 history / live 同口径。
+- **设计界面的 AI 助手说海报话**：`#aiInputBox` 的 placeholder 是海报描述，快捷标签是 8 条海报提示词（香水 / 杂志 / 极简护肤 / 咖啡暗调 / 国风茶礼 / 时尚黑白 / 活动极简 / 品牌周年）。
+  - **点标签只把提示词填进输入框，不会执行任何动作**（toast「已填入提示词」）。真正出图仍然只有两条路：用户在输入框发送 → 模型返回 `actions` JSON；或本技能直接给 JSON（§二）。不要以为点了标签就等于设计完。
+  - 回人像界面时自动切回 12 条修图胶囊与修图 placeholder（`aiSyncComposer()`）。
+  - AI 助手标题栏齿轮 = `openSettings('agent')`，直接落在「设置 → 智能体」（自有密钥 / CLI 智能体）。

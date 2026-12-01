@@ -4,7 +4,7 @@
 
 ## 下载安装包
 
-到 [Releases](../../releases/latest) 下载 `AiPhoto-Setup-*.exe`，双击安装即可（Windows 10/11 x64，免管理员权限，可自选安装目录）。
+当前版本 **v1.2.6**。到 [Releases](../../releases/latest) 下载 `AiPhoto-1.2.6-win-x64.exe`，双击安装即可（Windows 10/11 x64，可自选安装目录）；装过旧版的话，软件会在后台静默更新。
 
 ## 设计 Skill
 

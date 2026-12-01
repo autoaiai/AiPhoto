@@ -52,12 +52,24 @@ for (let ai = 0; ai < actions.length; ai++) {
     if (!t.text || typeof t.text !== 'string') errors.push(p + '.text 不能为空');
     else t.text = t.text.slice(0, a.type === 'tpl' ? 60 : 120);
     t.x = num(t.x, 0, 1, 0.1); t.y = num(t.y, 0, 1, 0.1);
-    t.w = num(t.w, 0.08, 0.9, 0.8); t.h = num(t.h, 0.04, 0.5, 0.12);
-    t.size = num(t.size, 0.02, 0.3, 0.09);
+    t.w = num(t.w, 0.02, 0.98, 0.8); t.h = num(t.h, 0.02, 0.6, 0.12);
+    t.size = num(t.size, 0.012, 0.3, 0.07);
     if (t.color !== undefined && !isHex(t.color)) errors.push(p + '.color 应为 #rrggbb / rgba(...)');
     t.color = t.color || '#ffffff';
     t.align = ['left', 'center', 'right'].includes(t.align) ? t.align : 'center';
     if (t.font && !['hei', 'song', 'kai', 'fang'].includes(t.font)) errors.push(p + '.font 只支持 hei/song/kai/fang');
+    // 排版字段（2026-12-01）：钳制口径与 renderer.html 的 aiTextObjFromSpec / aiTextStyFromSpec 一致
+    if (t.weight !== undefined) t.weight = num(t.weight, 100, 900, 400);
+    if (t.letter !== undefined) t.letter = num(t.letter, -0.08, 0.8, 0);
+    if (t.lh !== undefined) t.lh = num(t.lh, 60, 320, 140);
+    if (t.op !== undefined) t.op = num(t.op, 5, 100, 100);
+    if (t.strokeW !== undefined) t.strokeW = num(t.strokeW, 0, 0.2, 0);
+    if (t.rotate !== undefined) t.rotate = num(t.rotate, -180, 180, 0);
+    if (t.stroke !== undefined && t.stroke !== '' && !isHex(t.stroke)) errors.push(p + '.stroke 应为 #rrggbb / rgba(...)');
+    if (t.grad !== undefined) {
+      if (!t.grad || !isHex(t.grad.c1) || !isHex(t.grad.c2)) errors.push(p + '.grad 需要 {c1,c2} 为合法色值');
+      else t.grad = { c1: t.grad.c1, c2: t.grad.c2, angle: num(t.grad.angle, 0, 360, 90) };
+    }
     // x 是框左边界；center 锚点 = x + w/2（不是 x）。锚点贴近画布边缘 → 文字大概率被裁。
     const anchor = t.x + t.w / 2;
     if (anchor > 0.78 || anchor < 0.22) {
@@ -65,6 +77,22 @@ for (let ai = 0; ai < actions.length; ai++) {
     }
   });
   spec.texts = texts;
+
+  // ── 设计规范自检（只警告不拦截）：「土」是可量化的 ──
+  if (texts.length >= 2) {
+    const sizes = texts.map(t => t.size).filter(Boolean);
+    const ratio = Math.max(...sizes) / Math.min(...sizes);
+    if (ratio < 3.5) warnings.push(`actions[${ai}] 字号层级只差 ${ratio.toFixed(1)} 倍（规范要求 ≥3.5）：全是大中字是土味首要特征`);
+    const noLetter = texts.filter(t => t.size >= 0.06 && !(Number(t.letter) > 0)).length;
+    if (noLetter) warnings.push(`actions[${ai}] ${noLetter} 条大标题没写字距 letter（0.06~0.16 才显从容，0 最廉价）`);
+    const aligns = [...new Set(texts.map(t => t.align))];
+    if (aligns.length > 1) warnings.push(`actions[${ai}] 混用了对齐 ${aligns.join('/')}：整幅只该用一种（全 left 或全 center）`);
+    const BANNED = ['限时', '抢购', '爆款', '狂欢', '秒杀', '直降', '包邮', '清仓', '大促', '买一送一', '全场'];
+    const hit = BANNED.filter(w => texts.map(t => t.text).join(' ').includes(w));
+    if (hit.length) warnings.push(`actions[${ai}] 含促销黑话 ${hit.join('/')}：高端版式靠留白与字级，不靠叫卖`);
+    const heavy = texts.filter(t => Number(t.weight) >= 600).length;
+    if (heavy) warnings.push(`actions[${ai}] ${heavy} 条用了 weight ≥600：标题宜 300~400，粗黑体像传单`);
+  }
 
   if (spec.shapes !== undefined && !Array.isArray(spec.shapes)) errors.push(`actions[${ai}].spec.shapes 必须是数组`);
   const shapes = Array.isArray(spec.shapes) ? spec.shapes.slice(0, 8) : [];
