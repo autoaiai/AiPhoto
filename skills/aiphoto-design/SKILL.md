@@ -5,7 +5,7 @@ description: '在 AiPhoto（商业人像/portrait-app）里用 AI 助手设计�
 
 # AiPhoto 设计技能
 
-> 适用版本：**AiPhoto v1.2.6**（2026-12-01，Windows x64 安装包 `AiPhoto-1.2.6-win-x64.exe`）。更早的 1.2.5 及以前没有 §二·五 的排版字段透传，别拿本协议的参数去喂老版本。
+> 适用版本：**AiPhoto v1.2.7**（2026-12-03，Windows x64 安装包 `AiPhoto-1.2.7-win-x64.exe`）。更早的 1.2.5 及以前没有 §二·五 的排版字段透传，别拿本协议的参数去喂老版本。
 
 面向 `F:\商业人像\portrait-app` 的设计任务：**用户想要一张可继续编辑的产品海报/促销图，或一个能反复套用的设计模板**。本技能只负责产出「AI 助手能直接执行的设计动作 JSON」与验证路径，不直接改渲染层源码。
 
@@ -182,8 +182,11 @@ description: '在 AiPhoto（商业人像/portrait-app）里用 AI 助手设计�
 - 源码默认只留本地，**不要擅自 push**；用户明确要求上传 GitHub 时才提交并推 `origin`（`git@github.com:Photoair/XPhoto.git`，master 跟踪 `origin/master`）。
 - 本地 npm 源码包用 `npm run pack:npm` 生成到 `npm-package/portrait-lab-<version>.tgz`（脚本按 git 跟踪清单打包，排除密钥目录、安装版产物、模型大文件）。
 
-## 七、v1.2.6 的界面行为（自动化 / 截图前必须知道）
+## 七、v1.2.7 的界面行为（自动化 / 截图前必须知道）
 
+- **能开 PDF / 能出 PDF、SVG**：打开 `.pdf` 先弹选页对话框（默认 150dpi、一次最多 24 页、总预算 4000 万像素），每页一个文档页；导出后缀写 `.pdf` = 单页 PDF（1 像素 = 1 点），写 `.svg` = 真 `<path>` + 位图 `<image>`。PSD / AIP / SVG 打开后默认**直接进设计界面**。
+- **调整图层与剪贴蒙版**：16 种调整（亮度对比度 / 色阶 / 曲线 / 色彩平衡 / 黑白 / 曝光 / 自然饱和度 / 可选颜色 / 照片滤镜 / 渐变映射 / 通道混合器 / 颜色查找 / 反相 / 色调分离 / 阈值 / 色相饱和度）不吃像素，顶卡有总开关与复制 / 粘贴参数；**Alt** 点「新建调整图层」建成剪贴蒙版（只作用到下方基层形状内）。眼睛图标只**临时旁路**，参数保留。
+- **智能对象**：导入的 SVG 默认就是一个智能对象；多选（矢量行 + 图层行混选）右键「合并为智能对象」；右键「转换为普通对象」解锁。选择工具下**不显示锚点**（路径选择 / 直接选择才显示），SVG 选中可 `Ctrl+T` 自由变换。
 - **顶栏工具按宽度分四档**（`state.tbTier` = `normal` / `dense` / `compact`，再加横滚兜底）：常规文字 → `body.tb-dense` 紧凑文字（四字标签折两行）→ `body.tb-compact` **纯图标**（`span` 只 `display:none`，`title` 留全名）→ `.tb-left.tb-fade` 横滚 + 右缘渐隐。1440 宽的设计界面落在 dense（不是 icon）。
   - 所以**别用按钮文字定位工具**（纯图标档下取不到）；用 id（`tbErase` / `tbText` …）。真要读文字，先 `document.body.classList.remove('tb-compact')` 再量。
 - **帮助面板只剩一页「完整使用手册」**，不画页签条；「关于 / 软件更新」在 **设置 → 关于**（`openSettings('about')`）。设计界面右栏底部也有 `help`（`state.graphicPane='help'`），点它**只换右栏、不退出设计**，再点同一颗回工具面板 —— 与 history / live 同口径。
