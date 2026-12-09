@@ -5,7 +5,7 @@ description: '在 AiPhoto（商业人像/portrait-app）里用 AI 助手设计�
 
 # AiPhoto 设计技能
 
-> 适用版本：**AiPhoto v1.3.3**（2026-12-09，Windows x64 安装包 `AiPhoto-1.3.3-win-x64.exe`）。更早的 1.2.5 及以前没有 §二·五 的排版字段透传，别拿本协议的参数去喂老版本。
+> 适用版本：**AiPhoto v1.3.4**（2026-12-09，Windows x64 安装包 `AiPhoto-1.3.4-win-x64.exe`）。更早的 1.2.5 及以前没有 §二·五 的排版字段透传，别拿本协议的参数去喂老版本。
 >
 > ★ **2026-12-09 起推荐写法变了**：不要自己算坐标，写 `kit`（品类）+ `layout`（版式）+ 每条文字的 `role`，坐标/字号/对齐/配色/装饰由软件按品类套件自动排（见 §二·七）。手写坐标的老写法**仍然完全兼容**（软件原样尊重，一个像素不改），但那正是"海报显土"的根源。
 
@@ -126,17 +126,21 @@ description: '在 AiPhoto（商业人像/portrait-app）里用 AI 助手设计�
 
 `validate-design-spec.mjs` 会按上表自检：字号层级 <3.5 倍、大标题没写字距、对齐混用、出现「限时/抢购/爆款/狂欢…」、`weight ≥600` 都会**打印警告**（不拦），照着改就对了。
 
-## 二·六、主标题 = 不可编辑的矢量层（2026-12-07 改口径：主流设计字体 + 干净排版）
+## 二·六、主标题 = 可编辑文字层（2026-12-09 改口径：不再烘矢量；字体不限于本机）
 
-**字号最大的那条 `texts` 会被自动烘焙成矢量层**（`type:'compound'` 复合形状落层，双击不进文字编辑，与底图分成两层）。用户口径：「主标题不需要可编辑，使用主流设计文字，只要和底图分层即可」。规则：
+**主标题和其它文字一样，落成可编辑文字层**（双击就能改字，和底图分成两层）。用户口径：「主标题也改成可编辑的文字，不用矢量图形了 / 不需要一定是本机自带的字体 / 如果本机没有字体 不修改文字 字体保持效果」。
+
+> 历史：12-06~12-08 曾把主标题烘成 `type:'compound'` 矢量轮廓（双击不可编辑）。这条路**没有删**，但变成显式能力：`aiDesignObjectsPush(spec,{vector:true})` 才会走，默认一律文字层。
 
 | 项 | 怎么写 | 说明 |
 |---|---|---|
-| `font` | **`song`（宋体）/ `hei`（黑体）/ `kai`** | 主流设计字体。**不写 font 时默认 `hei-bold`**（思源黑体粗）。`calli`/`brush` 是毛笔字，只配 `art` 节庆艺术字用 |
-| 行数 | 4–8 字可写 `\n` 拆两行 | `size` 按**单字高**估算，系统会按 `w/h` 框自动放大撑满（最多 2.2 倍） |
-| `color` | 与底图明暗反差 | 默认**不做**任何艺术化：只平涂 + 极轻投影（浅色字才有）。照片亮就写深色，否则字糊在底图里 |
-| `stroke`/`strokeW` | **不要写** | 干净排版不描边；只有 `art` 艺术字才由系统配三层描边 |
-| `art` | `"gold"` / `"ink"` / `"warm"` | **只有节庆/促销海报才写**。写了才启用毛笔骨架 + 金红渐变 + 三层描边 + 单字错落；不写 = 干净排版（`"plain"` 同义） |
+| `font` | `song` / `hei` / `kai` / `fang` / `calli` / `brush` / `script` / `sans` | **内置字体**，随包注册成 FontFace（`XPSong`/`XPHei`/`XPKai`/`XPFang`/`XPCalli`/`XPBrush`/`XPScript`），**任何机器都在**，不依赖本机装没装 |
+| `font`（另一种） | 任意字体名，如 `"思源宋体"`、`"Source Han Serif SC"`、`"站酷高端黑"` | 不是内置 key 就当**本机字体族名**用（落成 `fam:<族名>`），不再因为"不认识"就悄悄换成宋体 |
+| 缺字体时 | 不用管 | 本机没装那个字体时，软件按名字里的类别回落到**同类内置字体**（毛笔→`XPCalli`、行书→`XPBrush`、楷→`XPKai`、仿宋→`XPFang`、宋/衬线→`XPSong`、黑/无衬线→`XPHei`、手写→`XPScript`）；**文字内容、换行、字号一个字都不改** |
+| 行数 | 4–8 字可写 `\n` 拆两行 | 文字层按 `\n` 逐行画；多行描边也按行画（不会把整段叠在每一行上） |
+| `color` | 与底图明暗反差 | 干净排版：只平涂；照片亮就写深色，否则字糊在底图里 |
+| `stroke`/`strokeW` | **不要写** | 干净排版不描边；只有 `art` 艺术字才由系统配 |
+| `art` | `"gold"` / `"ink"` / `"warm"` | **只有节庆/促销海报才写**。文字层上按同一套 `XP_ART_STYLES` 配色给标题上**渐变填充 + 描边**（矢量那条路才有三层描边 + 单字错落）；不写 = 干净排版（`"plain"` 同义） |
 
 **默认 = 干净排版**：美妆/轻奢/科技/极简一律不写 `art`。金红套色只在节庆语境才有人用（文案或 `bg` 里出现 新年/春节/团圆/喜庆/福/红包/大吉/好运/开市/促销/节日/生肖/灯笼…），词表见 `XP_FESTIVE_RE`。
 
@@ -176,7 +180,7 @@ description: '在 AiPhoto（商业人像/portrait-app）里用 AI 助手设计�
 
 | role | 用途 | 约束 |
 | --- | --- | --- |
-| `title` | 主标题（会被烘成矢量层） | 4–14 字；>7 字系统自动拆两行；字号按版心宽度自动撑满（0.085–0.13） |
+| `title` | 主标题（**可编辑文字层**，不再烘矢量） | 4–14 字；>7 字系统自动拆两行；字号按版心宽度自动撑满（0.085–0.13） |
 | `sub` | 副标题 | 一行 ≤18 字；固定 0.034 |
 | `label` | 英文/年份小标签 | ≤24 字符；自动大写 + 字距 .42 |
 | `note` | 日期/规格/落款 | ≤24 字 |
@@ -247,6 +251,8 @@ description: '在 AiPhoto（商业人像/portrait-app）里用 AI 助手设计�
 - **排版字段真的画出来**（改了 `aiDesignObjectsPush` / `aiTextStyFromSpec` 必跑）：`test/design-typography.js`（8 PASS / 0 FAIL：字重字距落库 / 行距透明度渐变落 `wedTextSty` / 字距改变墨迹宽度 / `op=35` 时最大 alpha≈89 / 渐变两端色差 / 系统提示词含规范）。**负向证伪**：`if(t.letter!=null)` 改 `if(false)` → ②⑤ FAIL 且宽字距与零字距墨迹宽度同为 423（`ratio 1`，正是修复前的样子）；`aiTextStyFromSpec` 断开 → ③④⑥⑦ FAIL、alpha 回到 255。
 - **土味 vs 高级的对照**：`test/design-compare.js`（4 PASS / 0 FAIL：旧做法墨迹占比 >新规范 2 倍 / 新规范文字重心在上半幅 / 新规范有 ≤0.020 的微型层级）。截图 `test/_toolshot/排版对照-旧做法.png`、`排版对照-新规范.png` —— 同一张底图，差别全在排版。
 - **品类版式引擎**（改了 `aiDesignNormalize` / `aiDesignCompose` / `AI_DESIGN_KITS` / `aiDesignRules` 必跑）：`test/ai-design-kits.js`（17 PASS / 0 FAIL：品类识别 / 版式 / 安全边距 / 层级断层 / 对齐统一 / 不重叠 / 装饰≤2 / 幂等 / 暗底浅字亮底深字 / 老 spec 不被改写 / 提示词协议 / 四个品类真实落层 + 截图 `test/_toolshot/ai-design-*.png`）。**负向证伪**：在 `aiDesignNormalize` 开头加 `if(true)return spec;` → 7 PASS / 10 FAIL，还原即 17/0。
+- **主标题可编辑 + 字体不依赖本机**（改了 `aiDesignObjectsPush` 的 `vecPick` / `aiTextObjFromSpec` / `aiFontKeyOrFamily` / `wedFontStackOf` / `wedBuiltinClassOf` / 文字层 `doStroke` 必跑）：`test/title-editable-font.js`（11 PASS / 0 FAIL：默认落文字层且无矢量标题 / 标题可进就地编辑框并改字生效 / 内置 key 不被改写 / 非内置字体名落 `fam:` / `fam:`+`multi:` 字体栈都带同类内置兜底 / 缺字体时文字不变且与内置同款**逐像素一致** / 显式 `vector:true` 仍出矢量 / 节庆 `art` 落成渐变+描边且多行描边按行画）。**负向证伪**：把兜底与默认口径一起改回去 → 4 PASS / 6 FAIL；把多行描边退回 `strokeText(整段)` → ⑪ 红（墨迹宽度 471 → 904）。
+- 矢量那条路仍然可用（显式 `vector:true`）：`test/vec-title.js`（18/0）、`test/art-title.js`（16/0）。默认口径的排版/模板/工程/投递回归：`test/ai-type-snapshot.js`（8/0）、`test/ai-design-tpl.js`（11/0）、`test/ai-design-aip.js`（6/0）、`test/external-text-editable.js`（5/0）、`test/design-typography.js`（8/0）。
 - **云端模型是否照做**（改了 `aiSystemPrompt` / `aiDesignRules` 必跑）：`test/ai-design-quality.js`（真实调一次模型）。**会消耗一次模型额度**，失败可能是限流而非产品问题。注意它的判据是 12-01 的老口径（字距/字重/主副比），新协议下应改为检查 `kit`/`layout`/`role` 是否给全。
 - 设计/模板探针：`env -u ELECTRON_RUN_AS_NODE node_modules/.bin/electron test/ai-design-tpl.js`（10 PASS / 0 FAIL 是基线）。
 - 自动打开图片：`test/external-image-layer.js`（8 PASS / 0 FAIL：投递 PNG→**主图打开 + 独立可编辑像素层**/图层面板有行/空状态消失/底图就绪/队列消费/非图片忽略/自身生图底图不锁定并选中）；`test/external-image-startup.js`（4 PASS / 0 FAIL：软件关闭时投递 → 启动后补打开且同样落可编辑层，验证末尾 `__bootOk` 就绪握手）。截图证据：`test/_toolshot/节日海报-可编辑图层.png`（`test/editable-layer-shot.js`）。
@@ -278,7 +284,7 @@ description: '在 AiPhoto（商业人像/portrait-app）里用 AI 助手设计�
   - 回人像界面时自动切回 12 条修图胶囊与修图 placeholder（`aiSyncComposer()`）。
   - AI 助手标题栏齿轮 = `openSettings('agent')`，直接落在「设置 → 智能体」（自有密钥 / CLI 智能体）。
 
-## 八、v1.3.3 的界面行为（2026-12-09）
+## 八、v1.3.3–v1.3.4 的界面行为（2026-12-09）
 
 - **TAB 真点击只切界面，不带图**：`#tbTabGraphic` 按 `e.isTrusted` 分流 —— 用户手点只会 `setGraphicMode(true)` + `wsSwitchTo('graphic')`，不会把人像照片搬到设计页；程序化 `.click()` 仍保留旧的「首次带入 + 烘焙」。要把当前图送去设计，唯一入口是画布右上 `#wsMenu` → `wsSendCurrentTo`。**自动化测真点击必须用 `sendInputEvent`**，`.click()` 走的是另一条分支（这也是 `group-drag-select` / `workspace-isolation` 探针的写法）。
 - **组可以整组拖动**：图层面板选中组后直接在画布拖，像素子层 + 文字 / 曲线 / 形状一起平移（`selGroupCanvasSnap` → `drag.kind='moveMulti'`），整组只压一条历史，`Ctrl+Z` 一次退干净。
@@ -288,3 +294,4 @@ description: '在 AiPhoto（商业人像/portrait-app）里用 AI 助手设计�
 - **磁性套索真正贴边**：`stageMagnetTrace` 从上一个锚点沿 Sobel 梯度一步步爬到光标位置（前方 ±60° 扇形选最强梯度，步长 2.2px，平坦区直走，走岔退回并吸附），旧的 9px 局部吸附只作兜底。
 - **打开 PSD / `.aip` 会自动补「背景」层**：整栈一个 `type:'bg'` 都没有时，`lyEnsureBgLayer()` 往**栈底**补一层锁定背景（`psdApplyLayers` 与 `aipRestoreLyr` 各调一次）。只为图层面板可见 —— 锁定且无自有像素的 bg 在 `lyDrawStack` 里是 continue，底图不会叠两遍（像素签名验证过）。已有 bg（哪怕解锁 / 有像素）一律不动。
 - **「查看更新内容」开本机手册**：`openManual('update')` → `api.openHelp(anchor)` → 主进程 `loadFile(file,{hash})`（复用窗口时改 `location.hash`），落在手册 `#update` 一节；anchor 必须整串匹配 `[A-Za-z0-9_-]`，不合法**整串丢弃**（不能剔字符，否则会留下 `alert1` 这种假 hash）。
+- **主标题落成普通文字层，字体随机器降级**（v1.3.4）：`design/tpl` 里 `role:'title'` 默认 **`type:'text'`**，双击即进就地编辑；想显式要矢量轮廓只有 `aiDesignObjectsPush(spec,{vector:true})` 一条路（`vecPick`）。`font` 不再限于六个内置 key，任意字体名都原样存 `fam:`；**本机没装那款字时文字内容与版式一动不动**，由 `wedBuiltinClassOf()` 挑同类内置字体渲染（描边、渐变、字距全部照旧），不会变方块也不会悄悄换默认黑体。多行标题的描边由 `doStroke` **按行**画，不再整段 `strokeText`。

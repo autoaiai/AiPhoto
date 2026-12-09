@@ -46,14 +46,44 @@ for (let ai = 0; ai < actions.length; ai++) {
   }
   if (spec.texts !== undefined && !Array.isArray(spec.texts)) errors.push(`actions[${ai}].spec.texts 必须是数组`);
   const texts = Array.isArray(spec.texts) ? spec.texts.slice(0, 8) : [];
+  /* ★ 2026-12-09（v1.3.4 起）推荐写法是 kit（品类）+ layout（版式）+ 每条文字的 role：
+     坐标 / 字号 / 对齐 / 配色全由 AiPhoto 的品类套件算（renderer.html 的
+     aiDesignNormalize → aiDesignCompose），所以**套件接管时这里不注入默认坐标**
+     —— 注入了既会盖掉套件结果，也让人误以为还得自己算。
+     口径与 aiDesignNormalize 一致：有 kit / 有 layout / 一条坐标都没写，三者之一即接管。 */
+  const KITS = ['beauty', 'fashion', 'food', 'tech', 'jewelry', 'travel', 'festival', 'edu', 'home', 'general'];
+  const KIT_CN = { 美妆: 'beauty', 服饰: 'fashion', 餐饮: 'food', 美食: 'food', 科技: 'tech', 珠宝: 'jewelry', 旅行: 'travel', 旅游: 'travel', 节庆: 'festival', 节日: 'festival', 教育: 'edu', 家居: 'home', 通用: 'general' };
+  const LAYOUTS = ['editorial', 'axis', 'split', 'fullbleed'];
+  const ROLES = ['title', 'sub', 'label', 'note'];
+  if (spec.kit !== undefined) {
+    const raw = String(spec.kit).trim();
+    const id = KIT_CN[raw] || raw.toLowerCase();
+    if (!KITS.includes(id)) errors.push(`actions[${ai}].spec.kit 不认识「${raw}」，可选 ${KITS.join(' / ')}`);
+    else spec.kit = id;
+  }
+  if (spec.layout !== undefined) {
+    const id = String(spec.layout).trim().toLowerCase();
+    if (!LAYOUTS.includes(id)) errors.push(`actions[${ai}].spec.layout 不认识「${spec.layout}」，可选 ${LAYOUTS.join(' / ')}`);
+    else spec.layout = id;
+  }
+  const autoLayout = (spec.kit !== undefined) || (spec.layout !== undefined)
+    || texts.every(t => !t || !(Number.isFinite(Number(t.x)) && Number.isFinite(Number(t.y))));
   texts.forEach((t, ti) => {
     const p = `actions[${ai}].spec.texts[${ti}]`;
     if (!t || typeof t !== 'object') { errors.push(p + ' 必须是对象'); return; }
     if (!t.text || typeof t.text !== 'string') errors.push(p + '.text 不能为空');
     else t.text = t.text.slice(0, a.type === 'tpl' ? 60 : 120);
-    t.x = num(t.x, 0, 1, 0.1); t.y = num(t.y, 0, 1, 0.1);
-    t.w = num(t.w, 0.02, 0.98, 0.8); t.h = num(t.h, 0.02, 0.6, 0.12);
-    t.size = num(t.size, 0.012, 0.3, 0.07);
+    if (t.role !== undefined && !ROLES.includes(String(t.role).toLowerCase())) {
+      errors.push(p + `.role 只支持 ${ROLES.join('/')}`);
+    } else if (t.role !== undefined) t.role = String(t.role).toLowerCase();
+    if (!autoLayout) {
+      t.x = num(t.x, 0, 1, 0.1); t.y = num(t.y, 0, 1, 0.1);
+      t.w = num(t.w, 0.02, 0.98, 0.8); t.h = num(t.h, 0.02, 0.6, 0.12);
+      t.size = num(t.size, 0.012, 0.3, 0.07);
+    } else if (t.size !== undefined) {
+      /* 套件接管时 size 只是"参考值"，保留但不作为断言依据（套件会按 role 重算） */
+      t.size = num(t.size, 0.012, 0.3, 0.07);
+    }
     if (t.color !== undefined && !isHex(t.color)) errors.push(p + '.color 应为 #rrggbb / rgba(...)');
     t.color = t.color || '#ffffff';
     t.align = ['left', 'center', 'right'].includes(t.align) ? t.align : 'center';
