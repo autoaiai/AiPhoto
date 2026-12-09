@@ -5,7 +5,9 @@ description: '在 AiPhoto（商业人像/portrait-app）里用 AI 助手设计�
 
 # AiPhoto 设计技能
 
-> 适用版本：**AiPhoto v1.3.2**（2026-12-08，Windows x64 安装包 `AiPhoto-1.3.2-win-x64.exe`）。更早的 1.2.5 及以前没有 §二·五 的排版字段透传，别拿本协议的参数去喂老版本。
+> 适用版本：**AiPhoto v1.3.3**（2026-12-09，Windows x64 安装包 `AiPhoto-1.3.3-win-x64.exe`）。更早的 1.2.5 及以前没有 §二·五 的排版字段透传，别拿本协议的参数去喂老版本。
+>
+> ★ **2026-12-09 起推荐写法变了**：不要自己算坐标，写 `kit`（品类）+ `layout`（版式）+ 每条文字的 `role`，坐标/字号/对齐/配色/装饰由软件按品类套件自动排（见 §二·七）。手写坐标的老写法**仍然完全兼容**（软件原样尊重，一个像素不改），但那正是"海报显土"的根源。
 
 面向 `F:\商业人像\portrait-app` 的设计任务：**用户想要一张可继续编辑的产品海报/促销图，或一个能反复套用的设计模板**。本技能只负责产出「AI 助手能直接执行的设计动作 JSON」与验证路径，不直接改渲染层源码。
 
@@ -23,19 +25,23 @@ description: '在 AiPhoto（商业人像/portrait-app）里用 AI 助手设计�
 
 助手的云端模型只认一个 JSON 动作数组，渲染层逐项白名单校验，未知字段会被忽略。设计动作的完整形态：
 
+**推荐写法（2026-12-09 起，坐标交给软件排）：**
+
 ```json
 {
   "actions": [
     {
       "type": "design",
       "spec": {
+        "kit": "beauty",
+        "layout": "editorial",
+        "ar": 0.67,
         "bg": "竖版高端护肤品产品海报底图，米白与香槟金，柔光展台，留白充足，真实摄影质感",
         "texts": [
-          {"text": "焕 · 新生", "x": 0.05, "y": 0.18, "w": 0.9, "h": 0.12, "size": 0.11, "color": "#ffffff", "align": "center", "font": "song"},
-          {"text": "深层修护精华  ·  限时 7 折", "x": 0.05, "y": 0.78, "w": 0.9, "h": 0.09, "size": 0.055, "color": "#c8a15a", "align": "center", "font": "hei"}
-        ],
-        "shapes": [
-          {"type": "rect", "x": 0.08, "y": 0.70, "w": 0.84, "h": 0.16, "fill": "rgba(0,0,0,0.25)", "stroke": "#c8a15a", "sw": 1.5}
+          {"role": "label", "text": "MAISON VERT · 2026"},
+          {"role": "title", "text": "焕 · 新生"},
+          {"role": "sub", "text": "深层修护精华 · 30ml"},
+          {"role": "note", "text": "2026.12.20 — 01.05"}
         ]
       }
     },
@@ -43,15 +49,20 @@ description: '在 AiPhoto（商业人像/portrait-app）里用 AI 助手设计�
       "type": "tpl",
       "spec": {
         "name": "香槟金护肤海报",
+        "kit": "beauty",
+        "layout": "editorial",
         "bg": "竖版高端护肤品产品海报底图，米白与香槟金，柔光展台",
         "texts": [
-          {"text": "焕 · 新生", "x": 0.05, "y": 0.18, "w": 0.9, "h": 0.12, "size": 0.11, "color": "#ffffff", "align": "center"}
+          {"role": "title", "text": "焕 · 新生"},
+          {"role": "sub", "text": "深层修护精华 · 30ml"}
         ]
       }
     }
   ]
 }
 ```
+
+**老写法（手写坐标，仍然兼容，但软件不会再帮你修版式）：** 见 §二·五 的字段表与三套版式。
 
 字段约束（由 `aiDesignApply` / `aiTplSave` 实际钳制）：
 
@@ -129,6 +140,61 @@ description: '在 AiPhoto（商业人像/portrait-app）里用 AI 助手设计�
 
 **默认 = 干净排版**：美妆/轻奢/科技/极简一律不写 `art`。金红套色只在节庆语境才有人用（文案或 `bg` 里出现 新年/春节/团圆/喜庆/福/红包/大吉/好运/开市/促销/节日/生肖/灯笼…），词表见 `XP_FESTIVE_RE`。
 
+## 二·七、品类套件 + 版式引擎（2026-12-09，推荐路径）
+
+用户「重新修改 AI 设计的美感，以前的效果不好，按品类智能判断」。病根是**坐标全靠模型心算** —— 模型不知道一个字有多宽、也不知道底图哪块亮、哪块是主体，于是必然：文字压住主体、字糊在天光里、两行字一样大、左右混对齐、贴边。规范写得再细也拦不住。
+
+现在软件把版式收回来了：你只给**品类 + 版式 + 文案角色**，其余全部由 `aiDesignNormalize()`（渲染层）算出来。
+
+### 1) `kit`（品类，10 选 1）
+
+| kit | 品类 | 关键词（自动识别用） | 首选版式 | 主标题字体 |
+| --- | --- | --- | --- | --- |
+| `beauty` | 美妆护肤 | 护肤/精华/面霜/口红/香水/彩妆… | editorial / axis | 宋 400，字距 .16 |
+| `fashion` | 服饰鞋包 | 服饰/穿搭/女装/鞋/包/大衣… | editorial / fullbleed | 黑 300，字距 .22 |
+| `food` | 餐饮食品 | 餐饮/咖啡/烘焙/甜品/餐厅/新品上市… | fullbleed / split | 宋 500，字距 .12 |
+| `tech` | 科技数码 | 科技/数码/手机/耳机/芯片/发布会… | axis / editorial | 黑 500，字距 .14 |
+| `jewelry` | 珠宝腕表 | 珠宝/钻石/项链/戒指/腕表/轻奢… | axis / editorial | 宋 300，字距 .30 |
+| `travel` | 旅行酒店 | 旅行/酒店/民宿/度假/露营… | fullbleed / editorial | 黑 400，字距 .20 |
+| `festival` | 节庆促销 | 新年/春节/团圆/喜庆/促销/开业… | axis / fullbleed | 毛笔 + `art:"gold"` |
+| `edu` | 教育培训 | 教育/培训/课程/招生/夏令营… | split / editorial | 黑 500，字距 .10 |
+| `home` | 家居地产 | 家居/家具/装修/地产/样板间… | editorial / split | 宋 400，字距 .18 |
+| `general` | 通用 | —— | 四种都可能 | 宋 400，字距 .14 |
+
+不写 `kit` 时软件按 `bg` + 全部文案里的关键词命中数自动判（同一段文案每次结果一致）。
+
+### 2) `layout`（版式，4 选 1）
+
+| layout | 版式 | 文字落点 | 生图构图口径（软件自动拼进 prompt） |
+| --- | --- | --- | --- |
+| `editorial` | 杂志编辑式（最稳，拿不准就写它） | 左上：标签 → 主标 → 细线 → 副标；左下：说明 | 主体在右下三分之一，左上大片留白 |
+| `axis` | 中轴极简 | 顶部居中标签 → 竖细线 → 主标/副标居中偏下 → 底部说明 | 对称居中构图，上下留白 |
+| `split` | 上下分割 | 顶部标签；下半色块托住 主标/副标/说明 | 主体在上三分之二，下三分之一干净 |
+| `fullbleed` | 满版大字 | 顶部标签；主标/副标居中偏下；底部细线 + 说明 | 满版氛围场景，主体略高于中心 |
+
+### 3) 文字角色（`role`）
+
+| role | 用途 | 约束 |
+| --- | --- | --- |
+| `title` | 主标题（会被烘成矢量层） | 4–14 字；>7 字系统自动拆两行；字号按版心宽度自动撑满（0.085–0.13） |
+| `sub` | 副标题 | 一行 ≤18 字；固定 0.034 |
+| `label` | 英文/年份小标签 | ≤24 字符；自动大写 + 字距 .42 |
+| `note` | 日期/规格/落款 | ≤24 字 |
+
+全篇最多 4 条（title + sub + label + note），多写的会被丢弃。**不要写** `x/y/w/h/size/color/align/font` —— 写了也会被版式引擎覆盖。
+
+### 4) 配色与装饰（不用你管）
+
+- 墨色按**底图实测亮度**取：底图暗 → 浅字 `#f6f1e7`；底图亮 → 深字 `#1c1a17`。模型显式给了 `color` 会尊重，除非它和底图对比度不够。
+- 强调色来自品类套件，对比不够时自动提亮/压暗。
+- 装饰只做减法：一条细线（editorial/fullbleed/split）或一条竖细线（axis）；深底图且对比不足时才垫一层极淡色块。浅底图上**不垫色块**（会露出一块硬边矩形）。
+- 版式引擎**幂等**：同一份 spec 归一两次结果完全一致，重放/存模板都靠它。
+
+### 5) 兼容性
+
+- 带坐标的 spec（没有 `kit`/`layout`）**原样透传**，一个像素不改 —— 外部投递的精细手工版式不会被推翻。
+- 只有「写了 `kit`/`layout`」或「文字根本没坐标」或「AI 助手动作入口」才走版式引擎。
+
 ## 三、执行流程
 
 1. **问清设计信息**：产品/主题、主文案与副文案、风格与配色、是否竖版、是否有品牌色。信息不足时按常见电商竖版海报做克制默认，不要空着文本。
@@ -180,7 +246,8 @@ description: '在 AiPhoto（商业人像/portrait-app）里用 AI 助手设计�
 
 - **排版字段真的画出来**（改了 `aiDesignObjectsPush` / `aiTextStyFromSpec` 必跑）：`test/design-typography.js`（8 PASS / 0 FAIL：字重字距落库 / 行距透明度渐变落 `wedTextSty` / 字距改变墨迹宽度 / `op=35` 时最大 alpha≈89 / 渐变两端色差 / 系统提示词含规范）。**负向证伪**：`if(t.letter!=null)` 改 `if(false)` → ②⑤ FAIL 且宽字距与零字距墨迹宽度同为 423（`ratio 1`，正是修复前的样子）；`aiTextStyFromSpec` 断开 → ③④⑥⑦ FAIL、alpha 回到 255。
 - **土味 vs 高级的对照**：`test/design-compare.js`（4 PASS / 0 FAIL：旧做法墨迹占比 >新规范 2 倍 / 新规范文字重心在上半幅 / 新规范有 ≤0.020 的微型层级）。截图 `test/_toolshot/排版对照-旧做法.png`、`排版对照-新规范.png` —— 同一张底图，差别全在排版。
-- **云端模型是否照做**（改了 `aiSystemPrompt` / `aiDesignRules` 必跑）：`test/ai-design-quality.js`（9 PASS / 0 FAIL，真实调一次模型，检查返回 spec 的条数/字距/字重/字号断层/无促销黑话/对齐统一）。**会消耗一次模型额度**，失败可能是限流而非产品问题。
+- **品类版式引擎**（改了 `aiDesignNormalize` / `aiDesignCompose` / `AI_DESIGN_KITS` / `aiDesignRules` 必跑）：`test/ai-design-kits.js`（17 PASS / 0 FAIL：品类识别 / 版式 / 安全边距 / 层级断层 / 对齐统一 / 不重叠 / 装饰≤2 / 幂等 / 暗底浅字亮底深字 / 老 spec 不被改写 / 提示词协议 / 四个品类真实落层 + 截图 `test/_toolshot/ai-design-*.png`）。**负向证伪**：在 `aiDesignNormalize` 开头加 `if(true)return spec;` → 7 PASS / 10 FAIL，还原即 17/0。
+- **云端模型是否照做**（改了 `aiSystemPrompt` / `aiDesignRules` 必跑）：`test/ai-design-quality.js`（真实调一次模型）。**会消耗一次模型额度**，失败可能是限流而非产品问题。注意它的判据是 12-01 的老口径（字距/字重/主副比），新协议下应改为检查 `kit`/`layout`/`role` 是否给全。
 - 设计/模板探针：`env -u ELECTRON_RUN_AS_NODE node_modules/.bin/electron test/ai-design-tpl.js`（10 PASS / 0 FAIL 是基线）。
 - 自动打开图片：`test/external-image-layer.js`（8 PASS / 0 FAIL：投递 PNG→**主图打开 + 独立可编辑像素层**/图层面板有行/空状态消失/底图就绪/队列消费/非图片忽略/自身生图底图不锁定并选中）；`test/external-image-startup.js`（4 PASS / 0 FAIL：软件关闭时投递 → 启动后补打开且同样落可编辑层，验证末尾 `__bootOk` 就绪握手）。截图证据：`test/_toolshot/节日海报-可编辑图层.png`（`test/editable-layer-shot.js`）。
 - 文字可编辑：`test/external-text-editable.js`（5 PASS / 0 FAIL：干净底图 + sidecar spec → 4 条文字层重建/图层行出现/第一条选中/就地编辑框可打开）。截图证据：`test/_toolshot/节日海报-文字可编辑.png`。
@@ -210,3 +277,14 @@ description: '在 AiPhoto（商业人像/portrait-app）里用 AI 助手设计�
   - **没连智能体时点发送会被拦下**：`aiSend` 在设计模式下若既无云端密钥也未选本机 CLI，只推一条说明 + toast「设计需要先连接智能体」，输入框内容保留、不写画布。所以**装上本技能并让用户打开对应 CLI 智能体**，才是「免费用设计」的完整路径。
   - 回人像界面时自动切回 12 条修图胶囊与修图 placeholder（`aiSyncComposer()`）。
   - AI 助手标题栏齿轮 = `openSettings('agent')`，直接落在「设置 → 智能体」（自有密钥 / CLI 智能体）。
+
+## 八、v1.3.3 的界面行为（2026-12-09）
+
+- **TAB 真点击只切界面，不带图**：`#tbTabGraphic` 按 `e.isTrusted` 分流 —— 用户手点只会 `setGraphicMode(true)` + `wsSwitchTo('graphic')`，不会把人像照片搬到设计页；程序化 `.click()` 仍保留旧的「首次带入 + 烘焙」。要把当前图送去设计，唯一入口是画布右上 `#wsMenu` → `wsSendCurrentTo`。**自动化测真点击必须用 `sendInputEvent`**，`.click()` 走的是另一条分支（这也是 `group-drag-select` / `workspace-isolation` 探针的写法）。
+- **组可以整组拖动**：图层面板选中组后直接在画布拖，像素子层 + 文字 / 曲线 / 形状一起平移（`selGroupCanvasSnap` → `drag.kind='moveMulti'`），整组只压一条历史，`Ctrl+Z` 一次退干净。
+- **切片一次导出全部**：切片工具点导出 → 选一个文件夹（`api.chooseExportFolder`），所有切片按 `<原名>-slice-01.png` 一次写入（同名自动 `-2`），单张失败不影响其余；没有桌面桥时退回逐张保存。
+- **参考线可选中删除**：点中参考线变橙 `#FF8A3D`，`Delete` / `Backspace` 删除。这段 keydown 必须**先于装饰删除**并 `stopImmediatePropagation`；输入框聚焦时不抢键。
+- **裁剪可以自己画**：裁剪工具在**框外、照片内**按住一拖就画新框（`cropDrag.mode='new'`，拖动 <4px 视为点击、恢复旧框），`dblclick` 完成裁剪（与面板「完成」同一条路径）。
+- **磁性套索真正贴边**：`stageMagnetTrace` 从上一个锚点沿 Sobel 梯度一步步爬到光标位置（前方 ±60° 扇形选最强梯度，步长 2.2px，平坦区直走，走岔退回并吸附），旧的 9px 局部吸附只作兜底。
+- **打开 PSD / `.aip` 会自动补「背景」层**：整栈一个 `type:'bg'` 都没有时，`lyEnsureBgLayer()` 往**栈底**补一层锁定背景（`psdApplyLayers` 与 `aipRestoreLyr` 各调一次）。只为图层面板可见 —— 锁定且无自有像素的 bg 在 `lyDrawStack` 里是 continue，底图不会叠两遍（像素签名验证过）。已有 bg（哪怕解锁 / 有像素）一律不动。
+- **「查看更新内容」开本机手册**：`openManual('update')` → `api.openHelp(anchor)` → 主进程 `loadFile(file,{hash})`（复用窗口时改 `location.hash`），落在手册 `#update` 一节；anchor 必须整串匹配 `[A-Za-z0-9_-]`，不合法**整串丢弃**（不能剔字符，否则会留下 `alert1` 这种假 hash）。
